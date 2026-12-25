@@ -23,9 +23,9 @@ e.rmempty = false
 --e.default = "1"
 --e.rmempty = false
 
-e = t:option(Flag, "uhttpd",translate('Prevent uhttpd from exiting web services'))
-e.default = "1"
-e.rmempty = false
+-- e = t:option(Flag, "uhttpd",translate('Prevent uhttpd from exiting web services'))
+-- e.default = "1"
+-- e.rmempty = false
 
 -- e = t:option(ListValue, "set_firewall_wan",translate('Set up firewall for external network access'))
 -- e:value('ACCEPT', translate('accept'))

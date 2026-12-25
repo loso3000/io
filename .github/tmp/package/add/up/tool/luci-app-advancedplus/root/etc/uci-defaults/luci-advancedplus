@@ -1,5 +1,5 @@
 #!/bin/sh
-chmod +x /etc/init.d/advancedplus /usr/bin/advancedplusipk /usr/bin/uhttpd-watchdog
+chmod +x /etc/init.d/advancedplus /usr/bin/advancedplusipk
 
 
 rm -f /tmp/luci-indexcache
