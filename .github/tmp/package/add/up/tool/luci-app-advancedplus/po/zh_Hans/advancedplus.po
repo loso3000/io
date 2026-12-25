@@ -1,20 +1,14 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
-
 msgid "Advanced plus"
 msgstr "进阶设置"
-
 
 msgid "Advanced Setting"
 msgstr "高级设置"
 
-
 msgid "Advanced Edit"
 msgstr "进阶参数编辑"
-
-msgid "The enhanced version of the original advanced settings can set some supporting services and functions of the firmware"
-msgstr "原高级设置的加强版，可以设置固件的一些配套服务与功能"
 
 msgid "At the same time, important plugin parameters can be compiled. At the same time, some system parameters can also be set, such as display and hide settings."
 msgstr "同时可以编译重要的插件参数。同时还可以设置部分系统参数，如：显示隐藏设置设置等功能。"
@@ -25,11 +19,11 @@ msgstr "显示或者隐藏设置向导菜单"
 msgid "Hide Wizard"
 msgstr "隐藏设置向导"
 
-
+msgid "Inital Setup"
+msgstr "设置向导"
 
 msgid "</br>For specific usage, see:"
 msgstr "</br>使用说明："
-
 
 msgid "Accessing using HTTPS"
 msgstr "使用https访问"
@@ -43,30 +37,20 @@ msgstr "OPENWRT后台和SSH登录不显示快捷菜单"
 msgid "No backend menu required"
 msgstr "不用后台菜单"
 
+msgid "The higher the CPU tuning performance, the faster the speed, and the higher the energy consumption. The energy-saving mode has the lowest CPU frequency and saves the most power. Dynamic debugging adjusts CPU frequency and voltage based on CPU load to achieve optimal performance and energy efficiency balance"
+msgstr "CPU调节性能越高速度越快能耗高。节能模式CPU频率最低也最省电。动态调试根据CPU负载情况来调整CPU频率和电压，以达到最佳的性能和能效平衡."
+
+msgid "TTL value lock"
+msgstr "TTL值锁定及安全性"
+
+msgid "Extending the transmission distance of data packets in the network and improving network security"
+msgstr "延长数据包在网络中的传输距离及提高网络安全性"
+
 msgid "Qos automatic optimization"
 msgstr "Qos自动优化"
 
 msgid "Enable QOS automatic optimization strategy (testing function)"
 msgstr "开启QOS自动优化策略（测试功能）"
-
-msgid "Prevent uhttpd from exiting web services"
-msgstr "防uhttpd退出WEB服务"
-
-
-msgid "Waiting,(executing)..."
-msgstr "稍等 ，努力加载中"
-
-msgid "The starting number symbol (#) or each line of the semicolon (;) is considered a comment; Remove (;) and enable the specified option."
-msgstr "开头的数字符号（＃）或分号的每一行（;）被视为注释；删除（;）启用指定选项。"
-
-msgid "<font color=\"Red\"><strong>Configuration documents are directly edited unless you know what you are doing, please do not easily modify these configuration documents. Incorrect configuration may result in errors such as inability to power on</strong></font><br/>"
-msgstr "<font color=\"Red\"><strong>配置文档是直接编辑的除非你知道自己在干什么，否则请不要轻易修改这些配置文档。配置不正确可能会导致不能开机等错误。</strong></font><br/>"
-
-msgid "This page is about configuration"
-msgstr "本页是配置"
-
-msgid "Document content. Automatic restart takes effect after saving the application"
-msgstr "文档内容。应用保存后自动重启生效"
 
 msgid "TSO optimization for network card interruption"
 msgstr "网卡断流TSO优化"
@@ -109,3 +93,7 @@ msgstr "添加安卓主机名映射"
 
 msgid "Resolve the issue of Android native TV not being able to connect to WiFi for the first time"
 msgstr "解决安卓原生TV首次连不上wifi的问题"
+
+msgid "Allow external network access to Docker"
+msgstr "允许外网访问Docker"
+
