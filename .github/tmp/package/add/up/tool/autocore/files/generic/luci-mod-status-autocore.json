@@ -1,0 +1,13 @@
+{
+	"luci-mod-status-autocore": {
+		"description": "Grant access to autocore",
+		"read": {
+			"ubus": {
+				"luci": [ "getCPUInfo", "getTempInfo", "getCPUBench", "getCPUUsage", "getOnlineUsers","getETHInfo" ,"getETHList","getPlatInfo" ,"getDescription"]
+			}
+		},
+		"file": {
+				"/proc/stat": [ "read" ]
+		}
+	}
+}
