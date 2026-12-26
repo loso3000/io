@@ -92,7 +92,7 @@ advancedset(){
 
 start_service() {
     [ -f $LOCK ] && exit
-    [ "x$(uci -q get advancedplus.@basic[0].docker)" = "x1" ] && docker_wan
+    [ "x$(uci -q get advancedplus.@basic[0].docker)" = "x1" ] && docker_wan || docker_nonowan 
     touch $LOCK
     advancedset
     rm -rf /tmp/luci-*
@@ -114,12 +114,8 @@ uci set dockerman.docker.log_level='warn'
 # 提交保存配置
 uci commit dockerman
 
-# 7. 设置开机自启并启动服务
-echo "������ 启动 Docker 服务..."
 /etc/init.d/dockerd enable
 /etc/init.d/dockerd start
-
-echo "������️ 配置防火墙规则..."
 
 # 添加一条名为 Allow-Docker-9000 的通信规则
 uci add firewall rule
@@ -134,6 +130,17 @@ uci set firewall.@rule[-1].target='ACCEPT'
 uci commit firewall
 /etc/init.d/firewall restart
 }
+
+docker_nowan() {
+
+for opt in uci show firewall | grep "rule" | grep "dest_port='9000'"; do
+    uci -q del "${opt%.*}"
+done
+
+uci commit firewall
+/etc/init.d/firewall restart
+}
+
 
 service_triggers() {
  	 procd_add_reload_trigger 'advancedplus'

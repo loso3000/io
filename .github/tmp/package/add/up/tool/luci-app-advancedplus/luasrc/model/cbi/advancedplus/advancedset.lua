@@ -24,7 +24,7 @@ e.rmempty = false
 --e.rmempty = false
 
 e = t:option(Flag, "docker",translate('Allow external network access to Docker'))
-e.default = "1"
+e.default = "0"
 e.rmempty = false
 
 -- e = t:option(ListValue, "set_firewall_wan",translate('Set up firewall for external network access'))
