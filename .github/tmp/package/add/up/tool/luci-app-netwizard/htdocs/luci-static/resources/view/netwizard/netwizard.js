@@ -107,6 +107,29 @@ return view.extend({
         var params = new URLSearchParams(window.location.search);
         var selectedMode = params.get('selectedMode');
         
+
+        var params = new URLSearchParams(window.location.search);
+        var selectedMode = params.get('selectedMode');
+
+        // ★ 首次启动判断：wizard_done 和 skip_wizard 都不为 1 才算"未完成"
+        var wizardDone = uci.get('netwizard', 'default', 'wizard_done');
+        var skipWizardFlag = uci.get('netwizard', 'default', 'skip_wizard');
+        var isFirstBoot = (wizardDone !== '1' && skipWizardFlag !== '1');
+        var skipParam = params.get('skip_wizard');
+
+        // 首次启动显示模式选择页（让用户看到"跳过设置"checkbox）
+        if (isFirstBoot && !selectedMode && !skipParam) {
+            return this.renderModeSelection();
+        }
+
+        if (selectedMode) {
+            return this.renderConfigForm(selectedMode);
+        } else {
+            return this.renderModeSelection();
+        }
+
+
+
         if (selectedMode) {
             return this.renderConfigForm(selectedMode);
         } else {
@@ -135,7 +158,7 @@ return view.extend({
         
         var style = E('style', { 'id': 'netwizard-mode-styles' }, `
             .mode-selection-container {
-                margin-top: 5rem;
+                margin-top: 2rem;
                 padding: 1rem;
             }
             
@@ -404,18 +427,71 @@ return view.extend({
             self.addStylesnobnt();
             modeGrid.appendChild(card);
         });
-        
         container.appendChild(modeGrid);
+
+        // ============================================================
+        // ★ "跳过设置向导" checkbox —— 可勾可取消，固定显示
+        // ============================================================
+        var currentSkip = (uci.get('netwizard', 'default', 'skip_wizard') === '1');
+        var self = this;
+
+        var skipCheckbox = E('input', {
+            'type': 'checkbox',
+            'id': 'nw-skip-wizard-cb',
+            'style': 'width:18px; height:18px; vertical-align:middle; margin-right:8px; cursor:pointer;'
+        });
+        skipCheckbox.checked = currentSkip;
+
+        var skipLabel = E('label', {
+            'style': 'display:inline-flex; align-items:center; font-size:15px; color:#475569; cursor:pointer; user-select:none;'
+        }, [ skipCheckbox, E('span', {}, '⏭ ' + _('Skip setup wizard')) ]);
+
+        var skipHint = E('div', {
+            'style': 'font-size:13px; color:#64748b; margin-top:6px;'
+        }, _('After checking, the setup wizard will not be forced to appear the next time it starts'));
+
+        // 实时保存状态到 UCI（用 RPC 一次性 set + commit）
+        skipCheckbox.addEventListener('change', function() {
+            var val = this.checked ? '1' : '0';
+            var cmd =
+                'uci -q get netwizard.default >/dev/null 2>&1 || uci -q set netwizard.default=netwizard; ' +
+                'uci -q set netwizard.default.skip_wizard=' + val + '; ' +
+                'uci -q commit netwizard; exit 0';
+
+            callExecRPC('/bin/sh', ['-c', cmd])
+                .then(function() {
+                    // 也同步到 UCI 内存（避免本页后续读值错乱）
+                    uci.set('netwizard', 'default', 'skip_wizard', val);
+                })
+                .catch(function(err) {
+                    console.error('[netwizard] save skip_wizard failed:', err);
+                    skipCheckbox.checked = currentSkip;
+                });
+        });
+
+        var actionArea = E('div', {
+            'style': 'text-align:center; margin-top:30px; padding:15px; border-top:1px dashed #cbd5e1; max-width:560px; margin-left:auto; margin-right:auto;'
+        }, [
+            E('div', {
+                'style': 'display:flex; justify-content:center; align-items:center;'
+            }, [ skipLabel ]),
+            skipHint
+        ]);
+
+        container.appendChild(actionArea);
+
         return container;
     },
 
-    selectMode: function(mode) {
+
+  selectMode: function(mode) {
         uci.set('netwizard', 'default', 'wan_proto', mode);
         uci.save();
         var currentUrl = window.location.pathname;
         var newUrl = currentUrl + '?selectedMode=' + mode + '&tab=wansetup';
         window.location.href = newUrl;
     },
+    
 
     renderConfigForm: function(selectedMode) {
         var wanproto = selectedMode || this.wanproto;
@@ -448,7 +524,9 @@ return view.extend({
                     '<div class="quick-nav-buttons">' +
                     '<button onclick="switchToTab(\'wansetup\')" class="quick-nav-btn cbi-button cbi-button-apply" style="background: ' + modeColor + ';">' +
                     '⚙️ ' + _('Go to WAN Settings') + '</button>' +
-                    '<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
+                    //'<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
+		    '<a href="' + window.location.pathname + '?skip_wizard=1" class="quick-nav-btn cbi-button cbi-button-reset">' +
+'↻ ' + _('Change Mode') + '</a>'
                     '↻ ' + _('Change Mode') + '</a>' +
                     '</div>' +
                     '</div>';
@@ -461,7 +539,9 @@ return view.extend({
                                  '<h4 style="margin: 0 0 5px 0; color: #fff;">' + modeTitle + '</h4>' +
                                  '<p style="margin: 0; font-size: 14px; color: #fff;">' + modeDescription + '</p>' +
                                  '<div style="margin: 10px;">' +
-                    '<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
+                    //'<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
+		    '<a href="' + window.location.pathname + '?skip_wizard=1" class="quick-nav-btn cbi-button cbi-button-reset">' +
+'↻ ' + _('Change Mode') + '</a>'
                     '↻ ' + _('Change Mode') + '</a>' +
                                  '</div>' +
                                  '</div>' +
@@ -622,7 +702,13 @@ return view.extend({
             wifi_key.datatype = 'wpakey';
             wifi_key.password = true;
         }
-
+	
+        o = s.taboption('othersetup', form.Flag, 'skip_wizard', 
+            _('Skip setup wizard'),
+            _('After checking, the setup wizard will not be forced to appear the next time it starts'));
+        o.default = '0';
+        o.rmempty = false;
+	
         o = s.taboption('othersetup', form.Flag, 'synflood', _('Enable SYN-flood Defense'),
             _('Enable Firewall SYN-flood defense [Suggest opening]'));
         o.default = '1';
@@ -1087,25 +1173,42 @@ return view.extend({
                 });
             }
             
-            return getLanproto()
-                .then(async function(isDHCP) {
-                    savingMsg.textContent = _('Saving configuration...');
-                    var result = await originalSave.call(m);
-                    
-                    savingMsg.textContent = _('Applying configuration...'); 
-                    await applywait(2000);
-                    
-                    var totalTime = Date.now() - startTime;
-                    // console.log('Save time:', totalTime + 'ms');
-                    cleanup();
-                    
-                    return { 
-                        result: result, 
-                        newLanIP: newLanIP || currentLanIP,
-                        isDHCP: isDHCP,
-                        useHTTPS: useHTTPS
-                    };
-                })
+return getLanproto()
+    .then(async function(isDHCP) {
+        savingMsg.textContent = _('Saving configuration...');
+        
+        // ★ (1) 写入 wizard_done=1（与 init.d 保持同一标记）
+        //     即使 init.d 脚本因故未执行，前端也保证标记已落盘
+        uci.set('netwizard', 'default', 'wizard_done', '1');
+        
+        // ★ (2) 通过 rpcd 提交 UCI，同时会触发 /etc/init.d/netwizard 的 configure_network
+        //     注意：originalSave 内部会调用 uci.save()/commit，把上面的 wizard_done 一起写盘
+        var result = await originalSave.call(m);
+        
+        // ★ (3) 触发 /etc/init.d/netwizard restart
+        //     让 configure_network 执行 → 网络配置生效 → setup_firstboot_redirect 恢复网关
+        //     用 try/catch 包裹：configure_network 里会重启网络，可能导致 rpc 中断
+        try {
+            await callExecRPC('/etc/init.d/netwizard', ['restart']);
+        } catch (e) {
+            // 网络重启造成的 RPC 中断属正常现象，忽略即可
+            // 此时 configure_network 已经在后台执行
+        }
+        
+        savingMsg.textContent = _('Applying configuration...'); 
+        await applywait(2000);
+        
+        var totalTime = Date.now() - startTime;
+        cleanup();
+        
+        return { 
+            result: result, 
+            newLanIP: newLanIP || currentLanIP,
+            isDHCP: isDHCP,
+            useHTTPS: useHTTPS
+        };
+    })
+
                 .then(function(data) {
                     var result = data.result;
                     var actualNewLanIP = data.newLanIP;

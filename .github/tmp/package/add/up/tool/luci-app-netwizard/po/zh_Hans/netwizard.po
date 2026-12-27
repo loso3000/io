@@ -21,6 +21,12 @@ msgstr "网络设置"
 msgid "Wireless Settings"
 msgstr "无线设置"
 
+msgid "Skip setup wizard"
+msgstr "跳过设置向导"
+
+msgid "After checking, the setup wizard will not be forced to appear the next time it starts"
+msgstr "勾选后，下次启动不再强制进入设置向导"
+
 msgid "Set the router's wireless name and password. For more advanced settings, please go to the Network-Wireless page."
 msgstr "设置路由器的无线名称和密码。如需更多高级设置，请前往网络-无线页面。"
 
