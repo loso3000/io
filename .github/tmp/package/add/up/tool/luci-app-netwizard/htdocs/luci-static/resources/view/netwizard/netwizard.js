@@ -18,9 +18,16 @@ var callExecRPC = rpc.declare({
     expect: { '': {} }
 });
 
+var callSetPassword = rpc.declare({
+    object: 'luci',
+    method: 'setPassword',
+    params: ['username', 'password'],
+    expect: { result: false }
+});
 
 return view.extend({
     load: function() {
+        try { uci.unload('netwizard'); } catch (e) {}
         return Promise.all([
             network.getDevices(),
             uci.changes(),
@@ -110,15 +117,21 @@ return view.extend({
 
         var params = new URLSearchParams(window.location.search);
         var selectedMode = params.get('selectedMode');
-
-        // ★ 首次启动判断：wizard_done 和 skip_wizard 都不为 1 才算"未完成"
         var wizardDone = uci.get('netwizard', 'default', 'wizard_done');
         var skipWizardFlag = uci.get('netwizard', 'default', 'skip_wizard');
+        var passwordSet = uci.get('netwizard', 'default', 'password_set');
         var isFirstBoot = (wizardDone !== '1' && skipWizardFlag !== '1');
         var skipParam = params.get('skip_wizard');
 
-        // 首次启动显示模式选择页（让用户看到"跳过设置"checkbox）
+        // 诊断日志，F12 可见
+        console.log('[netwizard] render: wizard_done=' + wizardDone +
+                    ' skip_wizard=' + skipWizardFlag +
+                    ' password_set=' + passwordSet);
+		    
         if (isFirstBoot && !selectedMode && !skipParam) {
+            if (passwordSet !== '1') {
+                return this.renderPasswordStep();
+            }
             return this.renderModeSelection();
         }
 
@@ -128,13 +141,6 @@ return view.extend({
             return this.renderModeSelection();
         }
 
-
-
-        if (selectedMode) {
-            return this.renderConfigForm(selectedMode);
-        } else {
-            return this.renderModeSelection();
-        }
     },
 
     addStylesnobnt: function() {
@@ -388,7 +394,249 @@ return view.extend({
             default: return '#36c';
         }
     },
+    // ============================================================
+    // ★ 首次启动 - 管理员密码设置页（样式与模式选择页一致）
+    // ============================================================
+    renderPasswordStep: function() {
+        var self = this;
 
+        // 兜底：清掉任何残留的 cbi-page-actions
+        setTimeout(function() {
+            var actions = document.querySelectorAll('.cbi-page-actions');
+            for (var i = 0; i < actions.length; i++) {
+                actions[i].style.display = 'none';
+                actions[i].style.visibility = 'hidden';
+                actions[i].style.height = '0';
+                actions[i].style.overflow = 'hidden';
+            }
+        }, 100);
+        // 若按钮是异步插入的，用 MutationObserver 持续拦截
+        if (window.MutationObserver) {
+            var mo = new MutationObserver(function() {
+                var actions = document.querySelectorAll('.cbi-page-actions');
+                for (var i = 0; i < actions.length; i++) {
+                    actions[i].style.display = 'none';
+                }
+            });
+            mo.observe(document.body, { childList: true, subtree: true });
+        }
+        // 容器样式：与模式选择页 actionArea 一致（max-width 560px 居中）
+        var container = E('div', {
+            'style': 'max-width:560px; margin:30px auto; padding:25px 20px; ' +
+                     'background:#fff; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.08);'
+        });
+
+        container.appendChild(E('h2', {
+            'style': 'text-align:center; font-size:20px; font-weight:600; ' +
+                     'color:#1e293b; margin:0 0 8px 0;'
+        }, '' + _('Router Password')));
+
+        container.appendChild(E('p', {
+            'style': 'text-align:center; color:#64748b; font-size:13.5px; ' +
+                     'margin:0 0 20px 0; line-height:1.5;'
+        }, _('This password is used to log in to the router management interface and SSH. It is recommended to set it immediately.')));
+
+        // ---- 密码输入区 ----
+        var pwdInput = E('input', {
+            'type': 'password',
+            'placeholder': _('Please enter a new password (at least 6 characters)'),
+            'style': 'width:100%; padding:12px 14px; font-size:15px; border:1px solid #cbd5e1; ' +
+                     'border-radius:8px; box-sizing:border-box; margin-bottom:12px; outline:none;'
+        });
+
+        var pwdConfirm = E('input', {
+            'type': 'password',
+            'placeholder': _('Please enter your password again'),
+            'style': 'width:100%; padding:12px 14px; font-size:15px; border:1px solid #cbd5e1; ' +
+                     'border-radius:8px; box-sizing:border-box; margin-bottom:8px; outline:none;'
+        });
+
+        var msgDiv = E('div', {
+            'style': 'color:#ef4444; font-size:13px; margin-bottom:12px; min-height:18px; text-align:left;'
+        });
+
+        // 焦点样式
+        [pwdInput, pwdConfirm].forEach(function(inp) {
+            inp.addEventListener('focus', function() {
+                this.style.borderColor = '#3b82f6';
+                this.style.boxShadow = '0 0 0 3px rgba(59,130,246,0.15)';
+            });
+            inp.addEventListener('blur', function() {
+                this.style.borderColor = '#cbd5e1';
+                this.style.boxShadow = 'none';
+            });
+        });
+
+        // ---- 主按钮（与模式选择页 cbi-button 风格一致）----
+        var submitBtn = E('button', {
+            'class': 'cbi-button cbi-button-apply',
+            'type': 'button',
+            'style': 'width:100%; padding:12px 0; font-size:15px; font-weight:600; ' +
+                     'border-radius:8px; cursor:pointer;'
+        }, '✓ ' + _('Set password and continue'));
+
+        // ---- 底部区域：虚线分隔 + checkbox（与模式选择页完全一致）----
+        var skipCheckbox = E('input', {
+            'type': 'checkbox',
+            'id': 'nw-skip-password-cb',
+            'style': 'width:18px; height:18px; vertical-align:middle; margin-right:8px; cursor:pointer;'
+        });
+
+        var skipLabel = E('label', {
+            'style': 'display:inline-flex; align-items:center; font-size:15px; ' +
+                     'color:#475569; cursor:pointer; user-select:none;'
+        }, [ skipCheckbox, E('span', {}, '⏭ ' + _('Skip password setup')) ]);
+
+        var skipHint = E('div', {
+            'style': 'font-size:13px; color:#64748b; margin-top:6px; line-height:1.5;'
+        }, _('If checked, no administrator password will be set, and it can be modified later in the system menu.'));
+
+        var actionArea = E('div', {
+            'style': 'text-align:center; margin-top:20px; padding-top:15px; ' +
+                     'border-top:1px dashed #cbd5e1;'
+        }, [
+            E('div', {
+                'style': 'display:flex; justify-content:center; align-items:center;'
+            }, [ skipLabel ]),
+            skipHint
+        ]);
+
+        // checkbox 变化时切换按钮语义
+        skipCheckbox.addEventListener('change', function() {
+            if (this.checked) {
+                submitBtn.textContent = '⏭ ' + _('Skip password setup and continue');
+                submitBtn.style.background = '#94a3b8';
+                submitBtn.style.borderColor = '#94a3b8';
+                // 隐藏密码输入
+                pwdInput.style.display = 'none';
+                pwdConfirm.style.display = 'none';
+                msgDiv.textContent = '';
+            } else {
+                submitBtn.textContent = '✓ ' + _('Set password and continue');
+                submitBtn.style.background = '';
+                submitBtn.style.borderColor = '';
+                pwdInput.style.display = '';
+                pwdConfirm.style.display = '';
+            }
+        });
+
+        // 提交按钮
+        submitBtn.addEventListener('click', function() {
+            if (skipCheckbox.checked) {
+                if (confirm(_('Skipping password setup will result in the router management interface being password-free (with the default root password being empty).\nAre you sure you want to skip it?'))) {
+                    self.skipPasswordStep();
+                }
+                return;
+            }
+
+            var p1 = pwdInput.value;
+            var p2 = pwdConfirm.value;
+
+            if (!p1) {
+                msgDiv.textContent = _('The password cannot be empty');
+                return;
+            }
+            if (p1.length < 6) {
+                msgDiv.textContent = _('The password must be at least 6 characters long');
+                return;
+            }
+            if (p1 !== p2) {
+                msgDiv.textContent = _('The passwords entered twice do not match');
+                return;
+            }
+
+            msgDiv.textContent = '';
+            submitBtn.disabled = true;
+            submitBtn.textContent = _('Setting in progress ..');
+
+            self.setAdminPassword(p1, function(err) {
+                if (err) {
+                    msgDiv.textContent = _('Setup failed:') + err;
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '✓ ' + _('Set password and continue');
+                }
+            });
+        });
+
+        container.appendChild(pwdInput);
+        container.appendChild(pwdConfirm);
+        container.appendChild(msgDiv);
+        container.appendChild(submitBtn);
+        container.appendChild(actionArea);
+
+        return container;
+    },
+    // ============================================================
+    // ★ 设置管理员密码 —— 通过 luci.setPassword RPC（ubus 已验证可用）
+    // ============================================================
+    setAdminPassword: function(password, onError) {
+
+        return callSetPassword('root', password)
+            .then(function(res) {
+                console.log('[netwizard] setPassword ok:', res);
+                var ok = (res === true) || (res && res.result === true);
+                if (!ok) {
+                    console.warn('[netwizard] setPassword 响应非 true，但继续执行');
+                }
+
+                var cmd =
+                    'uci -q set netwizard.default.password_set=1; ' +
+                    'uci -q commit netwizard; ' +
+                    'uci -q get netwizard.default.password_set';
+
+                return callExecRPC('/bin/sh', ['-c', cmd]);
+            })
+            .then(function(res) {
+                var stdout = (res && res.stdout) ? res.stdout.trim() : '';
+                var code = (res && typeof res.code === 'number') ? res.code : 0;
+                var writeOk = (stdout === '1') || (stdout.indexOf('1') !== -1) || (code === 0);
+
+                if (!writeOk) {
+                    if (typeof onError === 'function') {
+                        onError('password_set error: ' + JSON.stringify(res));
+                    }
+                    return;
+                }
+
+                location.href = location.pathname + '?_t=' + Date.now();
+            })
+            .catch(function(err) {
+                if (typeof onError === 'function') {
+                    onError(err && err.message ? err.message : String(err));
+                }
+            });
+    },
+
+     // ============================================================
+    // ★ 跳过密码步骤
+    // ============================================================
+    skipPasswordStep: function() {
+        var cmd =
+            'uci -q set netwizard.default.password_set=1; ' +
+            'uci -q commit netwizard; ' +
+            'uci -q get netwizard.default.password_set';
+
+        console.log('[netwizard] skipPasswordStep cmd:', cmd);
+
+        return callExecRPC('/bin/sh', ['-c', cmd])
+            .then(function(res) {
+
+                var stdout = (res && res.stdout) ? res.stdout.trim() : '';
+                var code = (res && typeof res.code === 'number') ? res.code : 0;
+
+                if (!(stdout === '1' || stdout.indexOf('1') !== -1 || code === 0)) {
+                    alert(_('error') + '\n' + JSON.stringify(res));
+                    return;
+                }
+
+                location.href = location.pathname + '?_t=' + Date.now();
+            })
+            .catch(function(err) {
+                console.error('[netwizard] skipPasswordStep RPC error:', err);
+                alert(_('error: ') + (err && err.message ? err.message : String(err)));
+            });
+    },
+    
     renderModeSelection: function() {
         var container = E('div', { 'class': 'mode-selection-container' }, [
             E('h2', { 'style': 'margin-top: 4%;margin-bottom: 15px;text-align: center;padding: 1rem;font-size: 1.8rem;font-weight: 600;' },
@@ -458,6 +706,11 @@ return view.extend({
                 'uci -q set netwizard.default.skip_wizard=' + val + '; ' +
                 'uci -q commit netwizard; exit 0';
 
+            // 勾选跳过时，顺带标记密码步骤也已完成，避免下次又看到密码页
+            if (this.checked) {
+                cmd += 'uci -q set netwizard.default.password_set=1; ';
+            }
+            cmd += 'uci -q commit netwizard; exit 0';
             callExecRPC('/bin/sh', ['-c', cmd])
                 .then(function() {
                     // 也同步到 UCI 内存（避免本页后续读值错乱）
