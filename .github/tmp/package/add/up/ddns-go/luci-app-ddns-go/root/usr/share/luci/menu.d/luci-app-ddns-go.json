@@ -20,7 +20,7 @@
              }
     },
     "admin/services/ddns-go/config": {
-             "title": "Base Setting",
+             "title": "Setting",
              "order": 20,
              "action": {
                "type": "view",
