@@ -6,6 +6,6 @@ uci batch <<-EOF
 	commit luci
 EOF
 
-chmod +x /usr/libexec/rpcd/luci.kucat*  /etc/kucat-wan*
+chmod +x /usr/libexec/rpcd/luci.kucat* 
 rm -rf /tmp/luci-*
 exit 0

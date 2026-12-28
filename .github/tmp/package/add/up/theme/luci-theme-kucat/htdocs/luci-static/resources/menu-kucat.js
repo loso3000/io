@@ -11,23 +11,21 @@
 'require fs';
 'require rpc';
 
-var speed_interval = null;
-// ★ 缓存：检测结果 + LAN CIDR
-var wan_acct_method = null;   // 'nft' | 'iptables' | 'fallback'
-var wan_acct_lancidr = null;
-var speed_last_stats = null;
-var speed_last_time = 0;
+// ★ 新增：用于获取客户端列表和每个客户端的实时速率
+var callDHCPLeases = rpc.declare({
+    object: 'luci-rpc',
+    method: 'getDHCPLeases',
+    expect: { '': {} }
+});
 
-// 从 localStorage 恢复上次采样
-try {
-    var _cached = JSON.parse(localStorage.getItem('kucat-wan-speed') || 'null');
-    if (_cached) {
-        speed_last_stats = _cached.stats || null;
-        speed_last_time  = _cached.time  || 0;
-    }
-} catch (e) {}
+var callClientRates = rpc.declare({
+    object: 'luci.client-rates',
+    method: 'get',
+    params: ['addresses'],
+    expect: { '': {} }
+});
 
-
+var speed_interval = null; 
 
 (function() {
     const originalConsoleWarn = console.warn;
@@ -121,7 +119,6 @@ return baseclass.extend({
         } catch (e) {
             console.debug('Init error:', e);
         }
-    try { this.ensureFirewallInclude(); } catch (e) { console.debug('ensureFirewallInclude error:', e); }
     try { this.startNetSpeedMonitor(); } catch (e) { console.debug('startNetSpeedMonitor error:', e); }
     },
 
@@ -705,82 +702,18 @@ return baseclass.extend({
             return E([]);
         }
     },
-ensureFirewallInclude: function() {
-    var self = this;
-    var scriptPath = '/etc/kucat-wan-acct.sh';
-
-    // ★ 用 shell 一次完成"检查 + 配置"，避免依赖 uci 模块
-    var cmd = [
-        'path=$(uci -q get firewall.wan_traffic_acct.path 2>/dev/null)',
-        'if [ "$path" = "' + scriptPath + '" ]; then exit 0; fi',
-        'uci set firewall.wan_traffic_acct=include',
-        'uci set firewall.wan_traffic_acct.enabled=1',
-        'uci set firewall.wan_traffic_acct.type=script',
-        'uci set firewall.wan_traffic_acct.path=' + scriptPath,
-        'uci set firewall.wan_traffic_acct.reload=1',
-        'uci commit firewall && (/etc/init.d/firewall reload >/dev/null 2>&1 &)'
-    ].join('\n');
-
-    // 用 fs.exec 调 sh，等结果返回后按需重载防火墙
-    return fs.exec('/bin/sh', ['-c', cmd])
-        .then(function(res) {
-            if (res.code !== 0) {
-                console.debug('ensureFirewallInclude: exit=' + res.code, res.stderr);
-                return;
-            }
-            // 检查是否需要 reload firewall（可选：只在首次配置时执行）
-            return fs.exec('/bin/sh', ['-c',
-                'path=$(uci -q get firewall.wan_traffic_acct.path 2>/dev/null); ' +
-                'if [ "$path" = "' + scriptPath + '" ]; then echo OK; fi'
-            ]);
-        })
-        .catch(function(e) {
-            console.debug('ensureFirewallInclude error:', e);
-        });
-},
-/**
- * ★ 检测防火墙类型，读后端脚本留下的标记文件
- * 优先读 /tmp/wan-acct-method，文件不存在则运行时探测
- */
-detectWanAcctMethod: function() {
-    if (wan_acct_method) return Promise.resolve(wan_acct_method);
-
-    return fs.read('/tmp/wan-acct-method')
-        .then(L.bind(function(content) {
-            var m = (content || '').trim();
-            if (m === 'nft' || m === 'iptables') {
-                wan_acct_method = m;
-                return m;
-            }
-            return this.probeFirewallMethod();
-        }, this))
-        .catch(L.bind(function() {
-            return this.probeFirewallMethod();
-        }, this));
-},
-
-probeFirewallMethod: function() {
-    // 探测：先试 nft
-    return fs.exec('/usr/sbin/nft', ['list', 'table', 'inet', 'wan_acct'])
-        .then(function(res) {
-            if (res && res.code === 0) {
-                wan_acct_method = 'nft';
-                return 'nft';
-            }
-            return fs.exec('/usr/sbin/iptables', ['-L', 'WAN_ACCT', '-n'])
-                .then(function(r2) {
-                    if (r2 && r2.code === 0) {
-                        wan_acct_method = 'iptables';
-                        return 'iptables';
-                    }
-                    wan_acct_method = 'fallback';   // 规则不存在
-                    return 'fallback';
-                });
-        })
-        .catch(function() {
-            wan_acct_method = 'fallback';
-            return 'fallback';
-        });
+startNetSpeedMonitor: function() {
+    try {
+        if (speed_interval) {
+            clearInterval(speed_interval);
+            speed_interval = null;
+        }
+        this.renderSpeedWidget(null, null);
+        this.fetchWanSpeed();
+        speed_interval = setInterval(L.bind(this.fetchWanSpeed, this), 3000);
+    } catch (e) {
+        console.debug('Start net speed monitor error:', e);
+    }
 },
 startNetSpeedMonitor: function() {
     try {
@@ -788,106 +721,72 @@ startNetSpeedMonitor: function() {
             clearInterval(speed_interval);
             speed_interval = null;
         }
-
-        // 先渲染占位 widget（即使还没数据）
         this.renderSpeedWidget(null, null);
-
-        // 首次：检测 + 拉数据
-        this.detectWanAcctMethod().then(L.bind(function(method) {
-            this.fetchWanSpeed();
-            speed_interval = setInterval(L.bind(this.fetchWanSpeed, this), 3000);
-        }, this));
+        this.fetchWanSpeed();
+        speed_interval = setInterval(L.bind(this.fetchWanSpeed, this), 3000);
     } catch (e) {
         console.debug('Start net speed monitor error:', e);
     }
 },
 
 fetchWanSpeed: function() {
-    if (wan_acct_method === 'nft')          this.fetchViaNft();
-    else if (wan_acct_method === 'iptables') this.fetchViaIptables();
-    // fallback：不读，widget 显示 "N/A"
-},
-fetchViaNft: function() {
-    fs.exec('/usr/sbin/nft', ['list', 'counters', 'table', 'inet', 'wan_acct'])
-        .then(L.bind(function(res) {
-            if (!res || res.code !== 0 || !res.stdout) return;
-            var down = null, up = null;
-            var current = null;
-            res.stdout.split('\n').forEach(function(line) {
-                var m1 = line.match(/counter\s+(\S+)\s*\{/);
-                if (m1) { current = m1[1]; return; }
-                var m2 = line.match(/bytes\s+(\d+)/);
-                if (m2 && current) {
-                    if (current === 'wan_down') down = parseInt(m2[1], 10);
-                    if (current === 'wan_up')   up   = parseInt(m2[1], 10);
-                    current = null;
+    var self = this;
+    var arpIps = [];
+
+    Promise.all([
+        callDHCPLeases().catch(() => ({})),
+        fs.exec('/usr/libexec/luci-arp', []).catch(() => ({ stdout: '' }))
+    ]).then(function([dhcpData, arpRes]) {
+        var addresses = [];
+
+        // DHCP 租约里的 IP
+        var leases = (dhcpData && dhcpData.dhcp_leases) || [];
+        leases.forEach(function(lease) {
+            if (lease && lease.ipaddr) addresses.push(lease.ipaddr);
+            if (lease && Array.isArray(lease.ipaddrs)) {
+                lease.ipaddrs.forEach(function(ip) { addresses.push(ip); });
+            }
+        });
+
+        // ARP 表里的 IP（补充静态 IP 客户端）
+        if (arpRes && arpRes.stdout) {
+            arpRes.stdout.split('\n').forEach(function(line) {
+                var f = line.trim().split(/\s+/);
+                if (f.length >= 1 && /^\d+\.\d+\.\d+\.\d+$/.test(f[0])) {
+                    addresses.push(f[0]);
                 }
             });
-            if (down !== null && up !== null)
-                this.processWanSpeed(up, down);
-        }, this))
-        .catch(function() {});
-},
-fetchViaIptables: function() {
-    var self = this;
-    var promises = [
-        fs.exec('/usr/sbin/iptables', ['-L', 'PREROUTING', '-n', '-v', '-x']),
-        fs.exec('/usr/sbin/iptables', ['-L', 'POSTROUTING', '-n', '-v', '-x'])
-    ];
+        }
 
-    Promise.all(promises)
-        .then(function(results) {
-            var up = null, down = null;
+        // 去重
+        addresses = addresses.filter(function(ip, idx, arr) {
+            return arr.indexOf(ip) === idx;
+        });
 
-            // 解析 PREROUTING（上传）
-            if (results[0] && results[0].code === 0 && results[0].stdout) {
-                results[0].stdout.split('\n').forEach(function(line) {
-                    if (line.indexOf('wan_acct_up') !== -1) {
-                        var m = line.match(/^\s*\d+\s+(\d+)\s/);
-                        if (m) up = parseInt(m[1], 10);
-                    }
-                });
+        if (!addresses.length) return null;
+        return callClientRates(addresses.slice(0, 1024));
+    }).then(function(data) {
+        if (!data || !data.rates) return;
+
+        var totalUp = 0, totalDown = 0, onlineCount = 0;
+        Object.keys(data.rates).forEach(function(ip) {
+            var r = data.rates[ip];
+            if (r && r.ready) {
+                totalUp   += Number(r.upload   || 0);
+                totalDown += Number(r.download || 0);
+                onlineCount++;
             }
+        });
 
-            // 解析 POSTROUTING（下载）
-            if (results[1] && results[1].code === 0 && results[1].stdout) {
-                results[1].stdout.split('\n').forEach(function(line) {
-                    if (line.indexOf('wan_acct_down') !== -1) {
-                        var m = line.match(/^\s*\d+\s+(\d+)\s/);
-                        if (m) down = parseInt(m[1], 10);
-                    }
-                });
-            }
-
-            if (up !== null && down !== null) {
-                self.processWanSpeed(up, down);
-            }
-        })
-        .catch(function() {});
+        self.renderSpeedWidget(
+            onlineCount ? totalDown : null,
+            onlineCount ? totalUp   : null
+        );
+    }).catch(function(e) {
+        console.debug('fetchWanSpeed error:', e);
+    });
 },
-
-processWanSpeed: function(up_bytes, down_bytes) {
-    var now = Date.now();
-    var diff = (now - speed_last_time) / 1000;
-    if (diff <= 0 || diff > 30) diff = 1;
-
-    var rx_rate = null, tx_rate = null;
-    if (speed_last_stats && speed_last_time > 0) {
-        rx_rate = Math.max(0, (down_bytes - speed_last_stats.down) / diff);
-        tx_rate = Math.max(0, (up_bytes   - speed_last_stats.up)   / diff);
-    }
-
-    speed_last_stats = { up: up_bytes, down: down_bytes };
-    speed_last_time = now;
-
-    try {
-        localStorage.setItem('kucat-wan-speed', JSON.stringify({
-            stats: speed_last_stats, time: speed_last_time
-        }));
-    } catch (e) {}
-
-    this.renderSpeedWidget(rx_rate, tx_rate);
-},
+   
 
     formatSpeed: function(bytesPerSec) {
         if (bytesPerSec === null || bytesPerSec === undefined)

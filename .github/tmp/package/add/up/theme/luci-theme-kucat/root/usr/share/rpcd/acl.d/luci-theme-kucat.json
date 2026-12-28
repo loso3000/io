@@ -9,8 +9,13 @@
                 "/www/luci-static/kucat/img/*": [ "list", "read" ],
                 "/tmp/*": [ "read" ],
                 "/var/kucat/*": [ "read" ],
+		"/usr/libexec/luci-arp": [ "exec" ], 
                 "/etc/config/kucat": [ "read" ]
             },
+	   "ubus": {
+        "luci-rpc": [ "getDHCPLeases" ],
+        "luci.client-rates": [ "get" ]
+         },
             "uci": [ "kucat" ]
         },
         "write": {
