@@ -829,23 +829,43 @@ fetchViaNft: function() {
         .catch(function() {});
 },
 fetchViaIptables: function() {
-    fs.exec('/usr/sbin/iptables', ['-L', 'WAN_ACCT', '-n', '-v', '-x'])
-        .then(L.bind(function(res) {
-            if (!res || res.code !== 0 || !res.stdout) return;
+    var self = this;
+    var promises = [
+        fs.exec('/usr/sbin/iptables', ['-L', 'PREROUTING', '-n', '-v', '-x']),
+        fs.exec('/usr/sbin/iptables', ['-L', 'POSTROUTING', '-n', '-v', '-x'])
+    ];
+
+    Promise.all(promises)
+        .then(function(results) {
             var up = null, down = null;
-            res.stdout.split('\n').forEach(function(line) {
-                // 每行形如：  123   45678 RETURN all -- * * 192.168.1.0/24 0.0.0.0/0 /* wan_acct_up */
-                var m = line.match(/^\s*(\d+)\s+(\d+)\s/);
-                if (!m) return;
-                var bytes = parseInt(m[2], 10);
-                if (line.indexOf('wan_acct_up')   !== -1) up   = bytes;
-                if (line.indexOf('wan_acct_down') !== -1) down = bytes;
-            });
-            if (up !== null && down !== null)
-                this.processWanSpeed(up, down);
-        }, this))
+
+            // 解析 PREROUTING（上传）
+            if (results[0] && results[0].code === 0 && results[0].stdout) {
+                results[0].stdout.split('\n').forEach(function(line) {
+                    if (line.indexOf('wan_acct_up') !== -1) {
+                        var m = line.match(/^\s*\d+\s+(\d+)\s/);
+                        if (m) up = parseInt(m[1], 10);
+                    }
+                });
+            }
+
+            // 解析 POSTROUTING（下载）
+            if (results[1] && results[1].code === 0 && results[1].stdout) {
+                results[1].stdout.split('\n').forEach(function(line) {
+                    if (line.indexOf('wan_acct_down') !== -1) {
+                        var m = line.match(/^\s*\d+\s+(\d+)\s/);
+                        if (m) down = parseInt(m[1], 10);
+                    }
+                });
+            }
+
+            if (up !== null && down !== null) {
+                self.processWanSpeed(up, down);
+            }
+        })
         .catch(function() {});
 },
+
 processWanSpeed: function(up_bytes, down_bytes) {
     var now = Date.now();
     var diff = (now - speed_last_time) / 1000;

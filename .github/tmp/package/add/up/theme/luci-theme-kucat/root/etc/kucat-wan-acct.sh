@@ -60,43 +60,44 @@ echo "wan-acct: detected=$METHOD, lan_cidr=$LAN_CIDR"
 
 # ==================== 3. 创建规则 ====================
 setup_nft() {
-    # 清理旧表（幂等）
     nft delete table inet wan_acct 2>/dev/null
 
-    # 声明计数器 + 转发链（priority -1 保证在 fw4 主链之前）
     nft add table inet wan_acct
     nft add counter inet wan_acct wan_down
     nft add counter inet wan_acct wan_up
-    nft add chain inet wan_acct forward '{ type filter hook forward priority -1; policy accept; }'
 
-    # 下载：目标是 LAN，源不是 LAN（排除局域网互访）
-    nft add rule inet wan_acct forward \
-        ip daddr "$LAN_CIDR" ip saddr != "$LAN_CIDR" \
-        counter name wan_down
-
-    # 上传：源是 LAN，目标不是 LAN
-    nft add rule inet wan_acct forward \
+    # 上传：在 PREROUTING 链计数（源 LAN，目的非 LAN）
+    nft add chain inet wan_acct prerouting '{ type filter hook prerouting priority -1; policy accept; }'
+    nft add rule inet wan_acct prerouting \
         ip saddr "$LAN_CIDR" ip daddr != "$LAN_CIDR" \
         counter name wan_up
-}
 
+    # 下载：在 POSTROUTING 链计数（目的 LAN，源非 LAN）
+    nft add chain inet wan_acct postrouting '{ type filter hook postrouting priority -1; policy accept; }'
+    nft add rule inet wan_acct postrouting \
+        ip daddr "$LAN_CIDR" ip saddr != "$LAN_CIDR" \
+        counter name wan_down
+}
 setup_iptables() {
-    # 自定义链 + RETURN 不改变原有策略
-    iptables -N WAN_ACCT 2>/dev/null
-    iptables -F WAN_ACCT
+    # 清理旧链
+    iptables -D PREROUTING -j WAN_ACCT_UP 2>/dev/null
+    iptables -D POSTROUTING -j WAN_ACCT_DOWN 2>/dev/null
+    iptables -F WAN_ACCT_UP 2>/dev/null
+    iptables -F WAN_ACCT_DOWN 2>/dev/null
+    iptables -N WAN_ACCT_UP 2>/dev/null
+    iptables -N WAN_ACCT_DOWN 2>/dev/null
 
-    # 上传：源 LAN、目的非 LAN → 计数器累计后 RETURN 回 FORWARD
-    iptables -A WAN_ACCT -s "$LAN_CIDR" '!' -d "$LAN_CIDR" \
+    # 上传：PREROUTING（源 LAN，目的非 LAN）
+    iptables -A WAN_ACCT_UP -s "$LAN_CIDR" ! -d "$LAN_CIDR" \
         -m comment --comment "wan_acct_up" -j RETURN
+    iptables -I PREROUTING 1 -j WAN_ACCT_UP
 
-    # 下载：目的 LAN、源非 LAN
-    iptables -A WAN_ACCT -d "$LAN_CIDR" '!' -s "$LAN_CIDR" \
+    # 下载：POSTROUTING（目的 LAN，源非 LAN）
+    iptables -A WAN_ACCT_DOWN -d "$LAN_CIDR" ! -s "$LAN_CIDR" \
         -m comment --comment "wan_acct_down" -j RETURN
-
-    # 挂到 FORWARD 链最前面
-    iptables -D FORWARD -j WAN_ACCT 2>/dev/null
-    iptables -I FORWARD 1 -j WAN_ACCT
+    iptables -I POSTROUTING 1 -j WAN_ACCT_DOWN
 }
+
 
 case "$METHOD" in
     nft)      setup_nft ;;
