@@ -114,16 +114,12 @@ return view.extend({
         var params = new URLSearchParams(window.location.search);
         var selectedMode = params.get('selectedMode');
         
-
-        var params = new URLSearchParams(window.location.search);
-        var selectedMode = params.get('selectedMode');
         var wizardDone = uci.get('netwizard', 'default', 'wizard_done');
         var skipWizardFlag = uci.get('netwizard', 'default', 'skip_wizard');
         var passwordSet = uci.get('netwizard', 'default', 'password_set');
         var isFirstBoot = (wizardDone !== '1' && skipWizardFlag !== '1');
         var skipParam = params.get('skip_wizard');
 
-        // 诊断日志，F12 可见
         console.log('[netwizard] render: wizard_done=' + wizardDone +
                     ' skip_wizard=' + skipWizardFlag +
                     ' password_set=' + passwordSet);
@@ -394,13 +390,11 @@ return view.extend({
             default: return '#36c';
         }
     },
-    // ============================================================
-    // ★ 首次启动 - 管理员密码设置页（样式与模式选择页一致）
-    // ============================================================
+    
     renderPasswordStep: function() {
         var self = this;
 
-        // 兜底：清掉任何残留的 cbi-page-actions
+
         setTimeout(function() {
             var actions = document.querySelectorAll('.cbi-page-actions');
             for (var i = 0; i < actions.length; i++) {
@@ -410,7 +404,7 @@ return view.extend({
                 actions[i].style.overflow = 'hidden';
             }
         }, 100);
-        // 若按钮是异步插入的，用 MutationObserver 持续拦截
+	
         if (window.MutationObserver) {
             var mo = new MutationObserver(function() {
                 var actions = document.querySelectorAll('.cbi-page-actions');
@@ -420,7 +414,7 @@ return view.extend({
             });
             mo.observe(document.body, { childList: true, subtree: true });
         }
-        // 容器样式：与模式选择页 actionArea 一致（max-width 560px 居中）
+	
         var container = E('div', {
             'style': 'max-width:560px; margin:30px auto; padding:25px 20px; ' +
                      'background:#fff; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.08);'
@@ -703,8 +697,7 @@ return view.extend({
             var val = this.checked ? '1' : '0';
             var cmd =
                 'uci -q get netwizard.default >/dev/null 2>&1 || uci -q set netwizard.default=netwizard; ' +
-                'uci -q set netwizard.default.skip_wizard=' + val + '; ' +
-                'uci -q commit netwizard; exit 0';
+                'uci -q set netwizard.default.skip_wizard=' + val + '; ' ;
 
             // 勾选跳过时，顺带标记密码步骤也已完成，避免下次又看到密码页
             if (this.checked) {
@@ -777,9 +770,8 @@ return view.extend({
                     '<div class="quick-nav-buttons">' +
                     '<button onclick="switchToTab(\'wansetup\')" class="quick-nav-btn cbi-button cbi-button-apply" style="background: ' + modeColor + ';">' +
                     '⚙️ ' + _('Go to WAN Settings') + '</button>' +
-                    //'<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
+
 		    '<a href="' + window.location.pathname + '?skip_wizard=1" class="quick-nav-btn cbi-button cbi-button-reset">' +
-'↻ ' + _('Change Mode') + '</a>'
                     '↻ ' + _('Change Mode') + '</a>' +
                     '</div>' +
                     '</div>';
@@ -792,9 +784,7 @@ return view.extend({
                                  '<h4 style="margin: 0 0 5px 0; color: #fff;">' + modeTitle + '</h4>' +
                                  '<p style="margin: 0; font-size: 14px; color: #fff;">' + modeDescription + '</p>' +
                                  '<div style="margin: 10px;">' +
-                    //'<a href="' + window.location.pathname + '" class="quick-nav-btn cbi-button cbi-button-reset">' +
 		    '<a href="' + window.location.pathname + '?skip_wizard=1" class="quick-nav-btn cbi-button cbi-button-reset">' +
-'↻ ' + _('Change Mode') + '</a>'
                     '↻ ' + _('Change Mode') + '</a>' +
                                  '</div>' +
                                  '</div>' +
