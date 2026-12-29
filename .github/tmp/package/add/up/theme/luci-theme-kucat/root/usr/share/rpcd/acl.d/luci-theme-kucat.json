@@ -9,13 +9,16 @@
                 "/www/luci-static/kucat/img/*": [ "list", "read" ],
                 "/tmp/*": [ "read" ],
                 "/var/kucat/*": [ "read" ],
+                "/etc/config/kucat": [ "read" ],
 		"/usr/libexec/luci-arp": [ "exec" ], 
-                "/etc/config/kucat": [ "read" ]
+                "/proc/net/nf_conntrack": [ "read" ],
+		"/proc/sys/net/netfilter/nf_conntrack_count": [ "read" ],
+                "/proc/net/dev": [ "read" ]
             },
-	   "ubus": {
-        "luci-rpc": [ "getDHCPLeases" ],
-        "luci.client-rates": [ "get" ]
-         },
+            "ubus": {
+                "luci-rpc": [ "getDHCPLeases" ],
+                "luci.client-rates": [ "get" ]
+            },
             "uci": [ "kucat" ]
         },
         "write": {
