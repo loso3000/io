@@ -71,12 +71,6 @@ msgstr "启用"
 msgid "IP/MAC Address"
 msgstr "IP/MAC地址"
 
-msgid "192.168.10.100 or 00:11:22:33:44:55"
-msgstr "192.168.10.100 或 00:11:22:33:44:55"
-
-msgid "-- Please select or enter manually --"
-msgstr "-- 请选择或手动输入 --"
-
 msgid "Week Day (1~7)"
 msgstr "星期（1~7）"
 
@@ -154,90 +148,6 @@ msgstr "每月重置"
 
 msgid "Never Reset (until manual reset)"
 msgstr "（在手动重置之前）永不重置"
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
-
-msgid ""
-msgstr ""
 
 msgid ""
 msgstr ""
