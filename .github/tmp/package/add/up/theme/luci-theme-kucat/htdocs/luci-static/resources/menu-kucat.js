@@ -1018,8 +1018,8 @@ processWanSpeed: function(data) {
     var rx = this._last_rx_rate;
     var tx = this._last_tx_rate;
     if (rx !== null || tx !== null) {
-        lines.push('<div><b>↓' + _('Download')+':</b> ' + this.formatSpeed(rx) + '</div>');
-        lines.push('<div><b>↑ ' +_('Upload') +':</b> ' + this.formatSpeed(tx) + '</div>');
+        lines.push('<div><b>' + _('Download')+':</b> ' + this.formatSpeed(rx) + '</div>');
+        lines.push('<div><b>' + _('Upload')+':</b> ' + this.formatSpeed(tx) + '</div>');
     }
 
     return lines.join('');
