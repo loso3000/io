@@ -440,7 +440,7 @@ return view.extend({
             'style': 'max-width:560px; width:calc(100% - 40px); margin:0 auto; ' +
                      'padding:25px 20px; background:#fff; border-radius:12px; ' +
                      'box-shadow:0 10px 40px rgba(0,0,0,0.35); position:relative; ' +
-                     'box-sizing:border-box;'
+                     'box-sizing:border-box; align-items: center; '
         });
 
         container.addEventListener('click', function(ev) {
@@ -492,7 +492,7 @@ return view.extend({
         var submitBtn = E('button', {
             'class': 'cbi-button cbi-button-apply',
             'type': 'button',
-            'style': 'width:100%; padding:12px 10px; font-size:15px; font-weight:600; ' +
+            'style': 'width:100%; padding:6px 20px; font-size:15px; font-weight:500; ' +
                      'border-radius:8px; cursor:pointer;'
         }, '✓ ' + _('Set password and continue'));
 
@@ -526,7 +526,7 @@ return view.extend({
         skipCheckbox.addEventListener('change', function() {
             if (this.checked) {
                 submitBtn.textContent = '⏭ ' + _('Skip password setup and continue');
-                submitBtn.style.background = '#94a3b8';
+                submitBtn.style.background = '##ff3838';
                 submitBtn.style.borderColor = '#94a3b8';
                 // 隐藏密码输入
                 pwdInput.style.display = 'none';
@@ -544,7 +544,7 @@ return view.extend({
         // 提交按钮
         submitBtn.addEventListener('click', function() {
             if (skipCheckbox.checked) {
-                if (confirm(_('Skipping password setup will result in the router management interface being password-free (with the default root password being empty).\nAre you sure you want to skip it?'))) {
+                if (confirm(_('Are you sure you want to skip it?'))) {
                     self.skipPasswordStep();
                 }
                 return;

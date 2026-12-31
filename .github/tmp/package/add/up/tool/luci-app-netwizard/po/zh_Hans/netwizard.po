@@ -45,8 +45,8 @@ msgstr "勾选后不设置管理员密码，可在系统菜单中稍后修改。
 msgid "Skip password setup and continue"
 msgstr "跳过密码设置并继续"
 
-msgid "Skipping password setup will result in the router management interface being password-free (with the default root password being empty).\nAre you sure you want to skip it?"
-msgstr "跳过密码设置将导致路由器管理界面无密码（默认 root 密码为空）。\n确定要跳过吗？"
+msgid "Are you sure you want to skip it?"
+msgstr "确定要跳过吗？"
 
 msgid "The password cannot be empty"
 msgstr "密码不能为空"
