@@ -415,9 +415,36 @@ return view.extend({
             mo.observe(document.body, { childList: true, subtree: true });
         }
 	
+       var overlay = E('div', {
+            'id': 'nw-pwd-overlay',
+            'style': 'position:fixed !important; top:0 !important; left:0 !important; ' +
+                     'right:0 !important; bottom:0 !important; ' +
+                     'width:100vw !important; height:100vh !important; ' +
+                     'background:rgba(15,23,42,0.65) !important; ' +
+                     'z-index:2147483647 !important; ' +
+                     'display:flex !important; justify-content:center !important; ' +
+                     'align-items: center; ' +
+                     'overflow-y:auto !important; padding:40px 0 !important; ' +
+                     'box-sizing:border-box !important; margin:0 !important; ' +
+                     'border:none !important; pointer-events:auto !important;'
+        });
+
+        // 遮罩自身吞掉点击事件（防止穿透到下方页面）
+        overlay.addEventListener('click', function(ev) {
+            ev.stopPropagation();
+            ev.preventDefault();
+        });
+
+        // ---- 内容卡片：位于遮罩之上 ----
         var container = E('div', {
-            'style': 'max-width:560px; margin:30px auto; padding:25px 20px; ' +
-                     'background:#fff; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.08);'
+            'style': 'max-width:560px; width:calc(100% - 40px); margin:0 auto; ' +
+                     'padding:25px 20px; background:#fff; border-radius:12px; ' +
+                     'box-shadow:0 10px 40px rgba(0,0,0,0.35); position:relative; ' +
+                     'box-sizing:border-box;'
+        });
+
+        container.addEventListener('click', function(ev) {
+            ev.stopPropagation();
         });
 
         container.appendChild(E('h2', {
@@ -465,7 +492,7 @@ return view.extend({
         var submitBtn = E('button', {
             'class': 'cbi-button cbi-button-apply',
             'type': 'button',
-            'style': 'width:100%; padding:12px 0; font-size:15px; font-weight:600; ' +
+            'style': 'width:100%; padding:12px 10px; font-size:15px; font-weight:600; ' +
                      'border-radius:8px; cursor:pointer;'
         }, '✓ ' + _('Set password and continue'));
 
@@ -558,7 +585,28 @@ return view.extend({
         container.appendChild(submitBtn);
         container.appendChild(actionArea);
 
-        return container;
+        
+        overlay.appendChild(container);
+	        setTimeout(function() {
+            // 清理旧遮罩（防止重复渲染）
+            var old = document.getElementById('nw-pwd-overlay');
+            if (old && old !== overlay && old.parentNode) {
+                old.parentNode.removeChild(old);
+            }
+            // 挂到 body
+            if (!overlay.parentNode) {
+                document.body.appendChild(overlay);
+            }
+            // 锁住 body 滚动
+            document.body.style.overflow = 'hidden';
+        }, 0);
+
+        // 返回一个不可见的占位符（让 LuCI 正常渲染，不再显示任何东西）
+        return E('div', {
+            'id': 'nw-pwd-placeholder',
+            'style': 'display:none;'
+        });
+        return overlay;
     },
     // ============================================================
     // ★ 设置管理员密码 —— 通过 luci.setPassword RPC（ubus 已验证可用）
