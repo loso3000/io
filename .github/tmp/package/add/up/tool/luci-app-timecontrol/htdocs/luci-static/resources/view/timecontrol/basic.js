@@ -189,7 +189,7 @@ return view.extend({
         }
 
 o = s.option(cbiRichListValue, 'time_mode', _('Time Control Mode'),
-    _('blacklist semantics: period = block during specified time; duration = block after time used up; combined = allow in period, but block after max duration reached'));
+    _('period = block during specified time; duration = block after time used up; combined = allow in period, but block after max duration reached'));
 o.value('period',   _('No internet connection'));
 o.value('duration', _('Duration Limit (block after time used up)'));
 o.value('combined', _('Allow Period + Duration Limit (allow in period, max duration)'));
